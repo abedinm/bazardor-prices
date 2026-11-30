@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://abedinm.github.io/bazardor-prices/official-prices.schema.json",
+  "title": "BazarDor daily TCB prices",
+  "description": "official-prices.json: the lowest and highest Dhaka retail price of BazarDor's items, from the Trading Corporation of Bangladesh (TCB) daily lists. Format version 1.",
+  "type": "object",
+  "required": ["version", "source", "attribution", "generated_at", "newest_date", "ranges"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "description": "Format version. It changes only if a change would break existing readers.",
+      "const": 1
+    },
+    "source": {
+      "description": "Who published the prices.",
+      "const": "tcb"
+    },
+    "attribution": {
+      "description": "Credit line to show wherever the prices are shown.",
+      "type": "string",
+      "minLength": 1
+    },
+    "generated_at": {
+      "description": "When the file was built, with its UTC offset (Dhaka time, +06:00).",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"
+    },
+    "newest_date": {
+      "description": "The date of the newest TCB list in the file (the largest `date` in `ranges`).",
+      "$ref": "#/$defs/day"
+    },
+    "ranges": {
+      "description": "One price range per item per TCB list, sorted by date, then item.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/range" }
+    }
+  },
+  "$defs": {
+    "day": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "range": {
+      "type": "object",
+      "required": ["item", "date", "min", "max", "source_url"],
+      "additionalProperties": false,
+      "properties": {
+        "item": {
+          "description": "BazarDor's item name.",
+          "enum": [
+            "Egg (Farm)",
+            "Onion (Local)",
+            "Potato",
+            "Red Lentil (Masoor)",
+            "Rice (Coarse)",
+            "Rice (Miniket)",
+            "Soybean Oil (Bottled)",
+            "Sugar"
+          ]
+        },
+        "date": {
+          "description": "The day of TCB's list.",
+          "$ref": "#/$defs/day"
+        },
+        "min": {
+          "description": "Lowest price in taka per unit (kg, litre or dozen). Never more than max.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "max": {
+          "description": "Highest price in taka per unit (kg, litre or dozen).",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "source_url": {
+          "description": "The TCB file this range was read from.",
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        }
+      }
+    }
+  }
+}
