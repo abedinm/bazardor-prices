@@ -43,9 +43,45 @@ JSON, one price range per line so the daily change is easy to read in the histor
 ]}
 ```
 
+Top-level fields:
+
+| Field | Meaning |
+|---|---|
+| `version` | Format version, now `1`. It changes only if a change would break existing readers |
+| `source` | Always `"tcb"` |
+| `attribution` | Credit line to show wherever the prices are shown |
+| `generated_at` | When the file was built, with its UTC offset (Dhaka time, `+06:00`) |
+| `newest_date` | The date of the newest TCB list in the file |
+| `ranges` | The price ranges, sorted by date, then item |
+
+Each entry in `ranges`:
+
 | Field | Meaning |
 |---|---|
 | `item` | BazarDor's item name |
 | `date` | The day of TCB's list (YYYY-MM-DD) |
-| `min`, `max` | Lowest and highest price in taka, per kg, litre or dozen |
+| `min`, `max` | Lowest and highest price in taka, per kg, litre or dozen (`min` ≤ `max`) |
 | `source_url` | The TCB file the range came from |
+
+Items and their units:
+
+| Item | Price per |
+|---|---|
+| Rice (Miniket), Rice (Coarse), Red Lentil (Masoor), Onion (Local), Potato, Sugar | kg |
+| Soybean Oil (Bottled) | litre |
+| Egg (Farm) | dozen |
+
+### Schema
+
+[`official-prices.schema.json`](official-prices.schema.json) is a
+[JSON Schema](https://json-schema.org/) (draft 2020-12) for the file, also served at
+https://abedinm.github.io/bazardor-prices/official-prices.schema.json. Check a copy with any
+JSON Schema tool, for example in Python:
+
+```python
+import json, jsonschema  # pip install jsonschema
+
+schema = json.load(open("official-prices.schema.json", encoding="utf-8"))
+data = json.load(open("official-prices.json", encoding="utf-8"))
+jsonschema.validate(data, schema, format_checker=jsonschema.FormatChecker())
+```
