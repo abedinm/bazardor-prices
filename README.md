@@ -85,3 +85,16 @@ schema = json.load(open("official-prices.schema.json", encoding="utf-8"))
 data = json.load(open("official-prices.json", encoding="utf-8"))
 jsonschema.validate(data, schema, format_checker=jsonschema.FormatChecker())
 ```
+
+### Checks
+
+Every change to the file, the schema or the checker runs
+[`scripts/validate_feed.py`](scripts/validate_feed.py) on GitHub Actions. It checks the file
+against the schema, then the rules a schema can't express: `min` ≤ `max`, no item twice on one
+date, ranges sorted by date then item, `newest_date` equal to the newest range, and
+`generated_at` not before it. Run it yourself with:
+
+```bash
+pip install -r scripts/requirements.txt
+python scripts/validate_feed.py
+```

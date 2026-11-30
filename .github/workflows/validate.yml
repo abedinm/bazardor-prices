@@ -1,0 +1,42 @@
+# Checks official-prices.json whenever it, its schema or the checker changes,
+# so a broken file is flagged straight away. It never edits or blocks the
+# file: Pages publishes main as before.
+
+name: Validate prices file
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - official-prices.json
+      - official-prices.schema.json
+      - scripts/**
+      - tests/**
+      - .github/workflows/validate.yml
+  pull_request:
+    paths:
+      - official-prices.json
+      - official-prices.schema.json
+      - scripts/**
+      - tests/**
+      - .github/workflows/validate.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: python -m pip install -r scripts/requirements.txt
+      - name: Check official-prices.json
+        run: python scripts/validate_feed.py official-prices.json official-prices.schema.json
+      - name: Test the checker
+        run: python -m pytest -q
