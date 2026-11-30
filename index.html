@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BazarDor TCB prices</title>
+<meta name="description" content="Daily Dhaka retail price ranges from the Trading Corporation of Bangladesh (TCB), as used by the BazarDor app. Unofficial.">
+<style>
+  :root {
+    --bg: #f7f6f2;
+    --card: #ffffff;
+    --text: #1d2521;
+    --muted: #5b6660;
+    --line: #dcdfd8;
+    --accent: #1f6f4a;
+    --up: #a33a2b;
+    --down: #1f6f4a;
+    --note-bg: #fff4d6;
+    --note-text: #5c4400;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141816;
+      --card: #1c211e;
+      --text: #e6ebe7;
+      --muted: #a2ada6;
+      --line: #313833;
+      --accent: #6fcf9c;
+      --up: #f08c7c;
+      --down: #6fcf9c;
+      --note-bg: #3a3017;
+      --note-text: #f3dc9b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", "Nirmala UI", "Noto Sans Bengali", sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 16px 48px; }
+  h1 { font-size: 1.7rem; line-height: 1.2; margin: 0; }
+  .bn { color: var(--muted); margin: 4px 0 20px; }
+  .status { margin: 0 0 16px; }
+  .note {
+    background: var(--note-bg);
+    color: var(--note-text);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin: 0 0 16px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow-x: auto;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  caption { text-align: left; padding: 14px 16px 6px; font-weight: 600; }
+  th, td { padding: 10px 16px; border-top: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  thead th { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+  tbody th { font-weight: 500; }
+  td.num { font-variant-numeric: tabular-nums; }
+  .up { color: var(--up); }
+  .down { color: var(--down); }
+  .same { color: var(--muted); }
+  a { color: var(--accent); }
+  ul.links { padding-left: 20px; }
+  footer { margin-top: 28px; color: var(--muted); font-size: 0.92rem; }
+  footer p { margin: 6px 0; }
+  @media (max-width: 560px) {
+    th, td { padding: 8px 8px; white-space: normal; }
+    td.num { white-space: nowrap; }
+    .hide-small { display: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>BazarDor daily TCB prices</h1>
+  <p class="bn" lang="bn">বাজারদর অ্যাপের জন্য টিসিবির দৈনিক খুচরা বাজার দর</p>
+
+  <p class="status" id="status">Loading the newest prices…</p>
+  <p class="note" id="stale" hidden></p>
+
+  <div class="card">
+    <table>
+      <caption id="caption">Dhaka retail prices</caption>
+      <thead>
+        <tr>
+          <th scope="col">Item</th>
+          <th scope="col">Price (Tk)</th>
+          <th scope="col">Per</th>
+          <th scope="col">Since the list before</th>
+          <th scope="col" class="hide-small">TCB file</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <h2>Use the data</h2>
+  <ul class="links">
+    <li><a href="official-prices.json">official-prices.json</a>: the last 90 days of ranges, the file the app downloads</li>
+    <li><a href="official-prices.schema.json">official-prices.schema.json</a>: its JSON Schema</li>
+    <li><a href="https://github.com/abedinm/bazardor-prices#readme">README</a>: what every field means</li>
+  </ul>
+
+  <footer>
+    <p>Prices published by the <strong>Trading Corporation of Bangladesh (TCB)</strong> at
+      <a href="https://tcb.gov.bd/pages/daily-rmps">tcb.gov.bd</a>. Egg prices are converted from
+      per hali (4 eggs) to per dozen; nothing else is changed.</p>
+    <p><strong>This is not an official source.</strong> BazarDor is an unofficial app, not made by or
+      connected with the Government of Bangladesh or TCB. For official prices, always check tcb.gov.bd.</p>
+    <p lang="bn"><strong>এটি সরকারি তথ্যসূত্র নয়।</strong> সরকারি দামের জন্য সবসময় tcb.gov.bd দেখুন।</p>
+  </footer>
+</main>
+
+<noscript><p style="text-align:center">Turn on JavaScript to see the table, or open
+  <a href="official-prices.json">official-prices.json</a> directly.</p></noscript>
+
+<script>
+(function () {
+  "use strict";
+
+  var UNITS = {
+    "Egg (Farm)": "dozen",
+    "Soybean Oil (Bottled)": "litre"
+  };
+  var STALE_AFTER_DAYS = 3;
+
+  function dhakaDay(isoDate) {
+    // A YYYY-MM-DD date as a readable day, for example "24 Nov 2026"
+    return new Date(isoDate + "T12:00:00+06:00").toLocaleDateString("en-GB", {
+      day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Dhaka"
+    });
+  }
+
+  function dhakaTime(isoDateTime) {
+    return new Date(isoDateTime).toLocaleString("en-GB", {
+      day: "numeric", month: "short", year: "numeric",
+      hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dhaka"
+    });
+  }
+
+  function todayInDhaka() {
+    return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" }); // YYYY-MM-DD
+  }
+
+  function daysBetween(fromIso, toIso) {
+    return Math.round((Date.parse(toIso) - Date.parse(fromIso)) / 86400000);
+  }
+
+  function taka(value) {
+    return value.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  }
+
+  function cell(row, text, className) {
+    var td = document.createElement("td");
+    td.textContent = text;
+    if (className) { td.className = className; }
+    row.appendChild(td);
+    return td;
+  }
+
+  function changeText(now, before) {
+    if (!before) { return { text: "–", className: "same" }; }
+    var middleNow = (now.min + now.max) / 2;
+    var middleBefore = (before.min + before.max) / 2;
+    var difference = middleNow - middleBefore;
+    if (Math.abs(difference) < 0.005) { return { text: "no change", className: "same" }; }
+    var percent = difference / middleBefore * 100;
+    var arrow = difference > 0 ? "▲ " : "▼ ";
+    return {
+      text: arrow + taka(Math.abs(difference)) + " Tk (" + Math.abs(percent).toFixed(1) + "%)",
+      className: difference > 0 ? "up" : "down"
+    };
+  }
+
+  function show(data) {
+    var newest = data.newest_date;
+    var earlier = data.ranges
+      .map(function (r) { return r.date; })
+      .filter(function (d) { return d < newest; })
+      .sort();
+    var previous = earlier.length ? earlier[earlier.length - 1] : null;
+
+    var before = {};
+    data.ranges.forEach(function (r) {
+      if (r.date === previous) { before[r.item] = r; }
+    });
+
+    var body = document.getElementById("rows");
+    data.ranges
+      .filter(function (r) { return r.date === newest; })
+      .forEach(function (r) {
+        var row = document.createElement("tr");
+        var th = document.createElement("th");
+        th.scope = "row";
+        th.textContent = r.item;
+        row.appendChild(th);
+        cell(row, r.min === r.max ? taka(r.min) : taka(r.min) + "–" + taka(r.max), "num");
+        cell(row, UNITS[r.item] || "kg");
+        var change = changeText(r, before[r.item]);
+        cell(row, change.text, "num " + change.className);
+        var link = document.createElement("a");
+        link.href = r.source_url;
+        link.textContent = "xlsx";
+        link.rel = "noopener";
+        cell(row, "", "hide-small").appendChild(link);
+        body.appendChild(row);
+      });
+
+    document.getElementById("caption").textContent = "Dhaka retail prices, TCB list of " + dhakaDay(newest);
+    document.getElementById("status").textContent =
+      "Newest TCB list: " + dhakaDay(newest) +
+      (previous ? ", compared with " + dhakaDay(previous) : "") +
+      ". File built " + dhakaTime(data.generated_at) + " (Dhaka time).";
+
+    var age = daysBetween(newest, todayInDhaka());
+    if (age > STALE_AFTER_DAYS) {
+      var stale = document.getElementById("stale");
+      stale.textContent = "These prices are " + age + " days old: the file has not been updated since " +
+        dhakaDay(newest) + ". Check tcb.gov.bd for today's prices.";
+      stale.hidden = false;
+    }
+  }
+
+  fetch("official-prices.json", { cache: "no-cache" })
+    .then(function (response) {
+      if (!response.ok) { throw new Error("HTTP " + response.status); }
+      return response.json();
+    })
+    .then(show)
+    .catch(function (error) {
+      document.getElementById("status").textContent =
+        "Could not load the prices (" + error.message + "). Open official-prices.json directly.";
+    });
+})();
+</script>
+</body>
+</html>
