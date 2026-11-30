@@ -5,6 +5,7 @@ The daily retail price ranges from TCB that the BazarDor app uses, updated every
 
 **File:** [`official-prices.json`](official-prices.json)
 **Address the app downloads:** https://abedinm.github.io/bazardor-prices/official-prices.json
+**Web page with the newest list:** https://abedinm.github.io/bazardor-prices/
 
 ## বাংলা
 
