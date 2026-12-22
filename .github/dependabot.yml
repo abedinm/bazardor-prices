@@ -1,0 +1,16 @@
+version: 2
+updates:
+  # Keep the actions used in .github/workflows up to date
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "ci"
+  # Keep the packages the feed checker needs (scripts/requirements.txt) up to date
+  - package-ecosystem: pip
+    directory: /scripts
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "deps"
