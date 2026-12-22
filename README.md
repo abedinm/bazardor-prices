@@ -99,3 +99,9 @@ date, ranges sorted by date then item, `newest_date` equal to the newest range, 
 pip install -r scripts/requirements.txt
 python scripts/validate_feed.py
 ```
+
+A second workflow, [`check-published-feed.yml`](.github/workflows/check-published-feed.yml),
+runs every Monday. It downloads the file the app really gets from GitHub Pages and checks it
+the same way, and also fails if the newest TCB list is more than 7 days old
+(`--max-age-days 7`). If the daily update stops, the job turns red and GitHub emails the
+owner. Run it by hand from the Actions tab with "Run workflow".

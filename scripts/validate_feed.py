@@ -1,6 +1,7 @@
 """Check official-prices.json before it reaches the app.
 
 Usage:  python scripts/validate_feed.py [official-prices.json] [official-prices.schema.json]
+                                        [--max-age-days N]
 
 1. The file must match the JSON Schema (fields, types, item names, date and
    link formats).
@@ -11,19 +12,24 @@ Usage:  python scripts/validate_feed.py [official-prices.json] [official-prices.
    - newest_date is the newest date in ranges
    - generated_at is not before newest_date
 
+With --max-age-days N it also fails when the newest TCB list is more than N days
+older than today (Dhaka time): the daily update has stopped.
+
 Problems are printed as GitHub Actions errors and make the script exit with 1.
 An item with no range on the newest date is only a warning: TCB's list can
 leave an item out on some days.
 """
 
+import argparse
 import json
 import sys
-from datetime import datetime
+from datetime import date, datetime, timedelta, timezone
 
 import jsonschema
 
 DEFAULT_FILE = "official-prices.json"
 DEFAULT_SCHEMA = "official-prices.schema.json"
+DHAKA = timezone(timedelta(hours=6))
 
 
 def schema_problems(data, schema):
@@ -94,10 +100,27 @@ def validate(data, schema):
     return rule_problems(data)
 
 
+def staleness_problem(data, max_age_days, today=None):
+    """A problem text if the newest list is older than max_age_days, else None."""
+    today = today or datetime.now(DHAKA).date()
+    age = (today - date.fromisoformat(data["newest_date"])).days
+    if age > max_age_days:
+        return (
+            f"newest_date: {data['newest_date']} is {age} days old (limit {max_age_days}),"
+            " so the daily update has stopped"
+        )
+    return None
+
+
 def main(arguments):
-    file_name = arguments[0] if arguments else DEFAULT_FILE
-    schema_name = arguments[1] if len(arguments) > 1 else DEFAULT_SCHEMA
-    with open(schema_name, encoding="utf-8") as file:
+    parser = argparse.ArgumentParser(description="Check the BazarDor prices file.")
+    parser.add_argument("file", nargs="?", default=DEFAULT_FILE)
+    parser.add_argument("schema", nargs="?", default=DEFAULT_SCHEMA)
+    parser.add_argument("--max-age-days", type=int, metavar="N")
+    options = parser.parse_args(arguments)
+    file_name = options.file
+
+    with open(options.schema, encoding="utf-8") as file:
         schema = json.load(file)
     try:
         with open(file_name, encoding="utf-8") as file:
@@ -107,6 +130,10 @@ def main(arguments):
         return 1
 
     problems = validate(data, schema)
+    if not problems and options.max_age_days is not None:
+        stale = staleness_problem(data, options.max_age_days)
+        if stale:
+            problems.append(stale)
     for problem in problems:
         print(f"::error file={file_name}::{problem}")
     if problems:
