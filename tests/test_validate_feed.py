@@ -1,9 +1,9 @@
 import copy
 import json
+from datetime import date
 from pathlib import Path
 
 import pytest
-
 import validate_feed
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -121,3 +121,25 @@ def test_main_exit_codes(tmp_path, feed, capsys):
     broken = tmp_path / "broken.json"
     broken.write_text('{"version": 1,', encoding="utf-8")
     assert validate_feed.main([str(broken), schema]) == 1
+
+
+def test_a_recent_file_is_not_stale(feed):
+    assert validate_feed.staleness_problem(feed, 3, today=date(2026, 11, 27)) is None
+
+
+def test_an_old_file_is_stale(feed):
+    problem = validate_feed.staleness_problem(feed, 3, today=date(2026, 11, 28))
+    assert problem == (
+        "newest_date: 2026-11-24 is 4 days old (limit 3), so the daily update has stopped"
+    )
+
+
+def test_main_fails_a_stale_file_only_when_asked(tmp_path, feed, capsys):
+    old = tmp_path / "old.json"
+    old.write_text(json.dumps(feed), encoding="utf-8")  # newest list: 2026-11-24
+    schema = str(ROOT / "official-prices.schema.json")
+    assert validate_feed.main([str(old), schema]) == 0
+    assert validate_feed.main([str(old), schema, "--max-age-days", "100000"]) == 0
+    capsys.readouterr()
+    assert validate_feed.main([str(old), schema, "--max-age-days", "1"]) == 1
+    assert "days old" in capsys.readouterr().out
